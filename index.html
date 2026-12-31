@@ -3097,30 +3097,111 @@
 
       // ---------- Stylized 3D Characters ----------
       function buildCharacter(isGirl) {
-        const g = new THREE.Group();
-        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c7a4, roughness: 0.65 });
-        const shoeMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0xe9dcd5 : 0x1e2026, roughness: 0.55 });
-        const darkMat = new THREE.MeshStandardMaterial({ color: 0x201819, roughness: 0.85 });
+        if (!buildCharacter._shadowTex) {
+          const sc = document.createElement('canvas');
+          sc.width = 64; sc.height = 64;
+          const sctx = sc.getContext('2d');
+          const sg = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+          sg.addColorStop(0.0, 'rgba(0,0,0,0.44)');
+          sg.addColorStop(0.55, 'rgba(0,0,0,0.16)');
+          sg.addColorStop(1.0, 'rgba(0,0,0,0)');
+          sctx.fillStyle = sg;
+          sctx.fillRect(0, 0, 64, 64);
+          buildCharacter._shadowTex = new THREE.CanvasTexture(sc);
+        }
+        if (!buildCharacter._blushTex) {
+          const bc = document.createElement('canvas');
+          bc.width = 64; bc.height = 64;
+          const bctx = bc.getContext('2d');
+          const bg = bctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+          bg.addColorStop(0.0, 'rgba(236,118,148,0.55)');
+          bg.addColorStop(0.5, 'rgba(236,118,148,0.20)');
+          bg.addColorStop(1.0, 'rgba(236,118,148,0)');
+          bctx.fillStyle = bg;
+          bctx.fillRect(0, 0, 64, 64);
+          buildCharacter._blushTex = new THREE.CanvasTexture(bc);
+        }
 
+        const g = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c8a8, roughness: 0.58, metalness: 0.0 });
+        const noseMat = new THREE.MeshStandardMaterial({ color: 0xe7b28e, roughness: 0.60, metalness: 0.0 });
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1d1517, roughness: 0.14, metalness: 0.08 });
+        const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x281e22, roughness: 0.52, metalness: 0.08 });
+        const legMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0x624d78 : 0x2e394b, roughness: 0.72, metalness: 0.02 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0xede1da : 0x222731, roughness: isGirl ? 0.42 : 0.46, metalness: 0.04 });
+        const soleMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0xc9b3a0 : 0xebe5dc, roughness: 0.60, metalness: 0.0 });
+
+        // Soft feathered ground contact shadow
         const shadowBlob = new THREE.Mesh(
-          new THREE.CircleGeometry(0.42, 20),
-          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+          new THREE.PlaneGeometry(0.92, 0.92),
+          new THREE.MeshBasicMaterial({ map: buildCharacter._shadowTex, transparent: true, depthWrite: false })
         );
         shadowBlob.rotation.x = -Math.PI / 2;
         shadowBlob.position.y = 0.02;
         g.add(shadowBlob);
 
-        const legMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0x624d78 : 0x252d3c, roughness: 0.75 });
+        // Rounded legs & sculpted shoes (exact pivots at ±0.13, 0.72, 0 for walk/kneel compatibility)
         const makeLeg = (lx) => {
           const p = new THREE.Group();
           p.position.set(lx, 0.72, 0);
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.58, 12), legMat);
-          leg.position.y = -0.32;
+
+          const hipCap = new THREE.Mesh(new THREE.SphereGeometry(isGirl ? 0.082 : 0.090, 16, 12), legMat);
+          p.add(hipCap);
+
+          const leg = new THREE.Mesh(
+            new THREE.CylinderGeometry(isGirl ? 0.080 : 0.090, isGirl ? 0.058 : 0.068, 0.58, 18),
+            legMat
+          );
+          leg.position.y = -0.295;
           leg.castShadow = true;
           p.add(leg);
-          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.25), shoeMat);
-          shoe.position.set(0, -0.65, 0.04);
-          p.add(shoe);
+
+          if (!isGirl) {
+            const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.072, 0.044, 18), new THREE.MeshStandardMaterial({ color: 0x242d3d, roughness: 0.74 }));
+            cuff.position.y = -0.57;
+            p.add(cuff);
+
+            const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.076, 0.036, 18), soleMat);
+            sole.position.set(0, -0.692, 0.038);
+            sole.scale.set(0.94, 1.0, 1.52);
+            sole.castShadow = true;
+            p.add(sole);
+
+            const upper = new THREE.Mesh(new THREE.SphereGeometry(0.074, 18, 12), shoeMat);
+            upper.position.set(0, -0.642, 0.038);
+            upper.scale.set(0.90, 0.70, 1.42);
+            upper.castShadow = true;
+            p.add(upper);
+
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.070, 0.064, 16), shoeMat);
+            collar.position.set(0, -0.618, 0.0);
+            collar.scale.set(0.95, 1.0, 1.08);
+            p.add(collar);
+
+            const laces = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.011, 0.060), soleMat);
+            laces.position.set(0, -0.602, 0.062);
+            laces.rotation.x = 0.45;
+            p.add(laces);
+          } else {
+            const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.072, 0.022, 18), soleMat);
+            sole.position.set(0, -0.697, 0.034);
+            sole.scale.set(0.93, 1.0, 1.50);
+            sole.castShadow = true;
+            p.add(sole);
+
+            const upper = new THREE.Mesh(new THREE.SphereGeometry(0.070, 18, 12), shoeMat);
+            upper.position.set(0, -0.658, 0.034);
+            upper.scale.set(0.90, 0.62, 1.42);
+            upper.castShadow = true;
+            p.add(upper);
+
+            const strap = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.008, 8, 18, Math.PI), goldMat);
+            strap.position.set(0, -0.636, 0.030);
+            strap.rotation.x = 0.35;
+            p.add(strap);
+          }
+
           g.add(p);
           return p;
         };
@@ -3129,82 +3210,402 @@
 
         const bodyGroup = new THREE.Group();
         g.add(bodyGroup);
+
+        const dressMat = new THREE.MeshStandardMaterial({ color: 0xbba3d4, roughness: 0.58, metalness: 0.03, side: THREE.DoubleSide });
+        const dressTrimMat = new THREE.MeshStandardMaterial({ color: 0x9b80b8, roughness: 0.62 });
+        const scarfMat = new THREE.MeshStandardMaterial({ color: 0x5c364d, roughness: 0.62, metalness: 0.04, side: THREE.DoubleSide });
+        const underCapMat = new THREE.MeshStandardMaterial({ color: 0x331e2a, roughness: 0.72, side: THREE.DoubleSide });
+        const jacketMat = new THREE.MeshStandardMaterial({ color: 0x263a5c, roughness: 0.58, metalness: 0.06, side: THREE.DoubleSide });
+        const jacketTrimMat = new THREE.MeshStandardMaterial({ color: 0x1a2942, roughness: 0.70 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf4f0ea, roughness: 0.66, side: THREE.DoubleSide });
+
         if (isGirl) {
-          const dressMat = new THREE.MeshStandardMaterial({ color: 0xb7a0cf, roughness: 0.68 });
-          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 0.82, 18), dressMat);
-          skirt.position.y = 0.62;
-          skirt.castShadow = true;
-          bodyGroup.add(skirt);
-          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.25, 0.54, 16), dressMat);
-          torso.position.y = 1.15;
-          torso.castShadow = true;
-          bodyGroup.add(torso);
-          const belt = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 8, 22), goldMat);
+          // Smooth continuous sculpted A-line modest dress (no harsh waist seam or open bottom)
+          const dressPts = [
+            [0.01, 0.28], [0.34, 0.26], [0.392, 0.23], [0.402, 0.25], [0.390, 0.35],
+            [0.356, 0.51], [0.310, 0.68], [0.260, 0.84], [0.212, 0.96], [0.205, 1.02],
+            [0.222, 1.15], [0.232, 1.28], [0.212, 1.36], [0.162, 1.405], [0.095, 1.425]
+          ].map(([r, y]) => new THREE.Vector2(r, y));
+          const dress = new THREE.Mesh(new THREE.LatheGeometry(dressPts, 32), dressMat);
+          dress.scale.set(1.06, 1.0, 0.88);
+          dress.castShadow = true;
+          dress.receiveShadow = true;
+          bodyGroup.add(dress);
+
+          const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.395, 0.008, 8, 36), goldMat);
+          hemTrim.rotation.x = Math.PI / 2;
+          hemTrim.position.y = 0.258;
+          hemTrim.scale.set(1.06, 0.88, 1.0);
+          bodyGroup.add(hemTrim);
+
+          const belt = new THREE.Mesh(new THREE.TorusGeometry(0.214, 0.019, 10, 32), goldMat);
           belt.rotation.x = Math.PI / 2;
-          belt.position.y = 0.99;
+          belt.position.y = 1.00;
+          belt.scale.set(1.07, 0.89, 1.0);
           bodyGroup.add(belt);
+
+          const buckle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.064, 0.046, 0.024),
+            new THREE.MeshStandardMaterial({ color: 0xf0c97e, roughness: 0.22, metalness: 0.86 })
+          );
+          buckle.position.set(0, 1.00, 0.194);
+          bodyGroup.add(buckle);
+
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.20, 18), skinMat);
+          neck.position.y = 1.45;
+          bodyGroup.add(neck);
+
+          // Properly positioned Hijab shoulder mantle & draped shawl on bodyGroup (fixes floating floor drape!)
+          const mantlePts = [
+            [0.105, 1.54], [0.145, 1.49], [0.188, 1.43], [0.228, 1.37],
+            [0.244, 1.31], [0.230, 1.25], [0.188, 1.20], [0.115, 1.18]
+          ].map(([r, y]) => new THREE.Vector2(r, y));
+          const mantle = new THREE.Mesh(new THREE.LatheGeometry(mantlePts, 32), scarfMat);
+          mantle.scale.set(1.07, 1.0, 0.90);
+          mantle.castShadow = true;
+          bodyGroup.add(mantle);
+
+          // Subtle lower shawl edge trim for clean silhouette against the lavender dress
+          const mantleRim = new THREE.Mesh(new THREE.TorusGeometry(0.188, 0.011, 8, 32), scarfMat);
+          mantleRim.rotation.x = Math.PI / 2;
+          mantleRim.position.y = 1.202;
+          mantleRim.scale.set(1.07, 0.90, 1.0);
+          bodyGroup.add(mantleRim);
+
+          // Delicate gold brooch pin on front-right shoulder fold
+          const pin = new THREE.Mesh(
+            new THREE.SphereGeometry(0.015, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xf2cd82, roughness: 0.2, metalness: 0.88 })
+          );
+          pin.position.set(0.078, 1.345, 0.196);
+          bodyGroup.add(pin);
         } else {
-          const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e2c44, roughness: 0.65 });
-          const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf4f0ea, roughness: 0.7 });
-          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.66, 0.28), jacketMat);
-          torso.position.y = 1.07;
-          torso.castShadow = true;
-          bodyGroup.add(torso);
-          const tee = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.295), shirtMat);
-          tee.position.y = 1.07;
+          // Rounded pelvis/trouser hip block sealing waist-to-leg seam (standing & kneeling)
+          const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.195, 0.16, 22), legMat);
+          pelvis.position.y = 0.72;
+          pelvis.scale.set(1.06, 1.0, 0.72);
+          bodyGroup.add(pelvis);
+
+          // Tailored rounded jacket torso with natural sloped shoulders
+          const jRaw = [
+            [0.01, 0.74], [0.205, 0.74], [0.215, 0.79], [0.220, 0.94],
+            [0.240, 1.14], [0.252, 1.28], [0.244, 1.36], [0.208, 1.405],
+            [0.130, 1.428], [0.085, 1.432]
+          ];
+          const jSx = 1.10, jSz = 0.68;
+          const jPts = jRaw.map(([r, y]) => new THREE.Vector2(r, y));
+          const jacket = new THREE.Mesh(new THREE.LatheGeometry(jPts, 32), jacketMat);
+          jacket.scale.set(jSx, 1.0, jSz);
+          jacket.castShadow = true;
+          jacket.receiveShadow = true;
+          bodyGroup.add(jacket);
+
+          const waistband = new THREE.Mesh(new THREE.CylinderGeometry(0.216, 0.206, 0.068, 28), jacketTrimMat);
+          waistband.position.y = 0.768;
+          waistband.scale.set(1.11, 1.0, 0.69);
+          bodyGroup.add(waistband);
+
+          // Contour-matched crisp off-white inner tee slice (zero clipping with jacket front!)
+          const teePts = jRaw.slice(1, -1).map(([r, y]) => new THREE.Vector2(r + 0.008, y));
+          const tee = new THREE.Mesh(new THREE.LatheGeometry(teePts, 16, -0.34, 0.68), shirtMat);
+          tee.scale.set(jSx, 1.0, jSz);
           bodyGroup.add(tee);
+
+          // Smooth rounded jacket front plackets & subtle metallic snaps
+          const snapMat = new THREE.MeshStandardMaterial({ color: 0xadb8c9, roughness: 0.28, metalness: 0.80 });
+          [-1, 1].forEach((sx) => {
+            const ang = sx * 0.35;
+            const curvePts = jRaw.slice(1, -1).map(([r, y]) =>
+              new THREE.Vector3((r + 0.012) * Math.sin(ang) * jSx, y, (r + 0.012) * Math.cos(ang) * jSz)
+            );
+            const placket = new THREE.Mesh(
+              new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), 16, 0.016, 10, false),
+              jacketTrimMat
+            );
+            bodyGroup.add(placket);
+          });
+          const snapAng = 0.37;
+          [[0.220, 0.94], [0.240, 1.14], [0.252, 1.28]].forEach(([r, y]) => {
+            const snap = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), snapMat);
+            snap.position.set((r + 0.025) * Math.sin(snapAng) * jSx, y, (r + 0.025) * Math.cos(snapAng) * jSz);
+            bodyGroup.add(snap);
+          });
+
+          // Crew-neck tee rim & stand-up bomber collar opening cleanly at the throat
+          const crew = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.015, 10, 24), shirtMat);
+          crew.position.set(0, 1.414, 0.006);
+          crew.rotation.set(Math.PI / 2 + 0.10, 0, 0);
+          crew.scale.set(1.02, 0.92, 1.0);
+          bodyGroup.add(crew);
+
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.022, 10, 24, Math.PI * 1.38), jacketTrimMat);
+          collar.position.set(0, 1.422, -0.004);
+          collar.rotation.set(Math.PI / 2, 0, Math.PI * 0.81);
+          collar.scale.set(1.08, 0.95, 1.0);
+          bodyGroup.add(collar);
+
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.080, 0.20, 18), skinMat);
+          neck.position.y = 1.455;
+          bodyGroup.add(neck);
         }
 
-        const armMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0xb7a0cf : 0x1e2c44, roughness: 0.65 });
-        const makeArm = (ax) => {
+        // Smooth joined arms with rounded shoulder caps, tapered sleeves, cuffs & thumbs
+        const armMat = isGirl ? dressMat : jacketMat;
+        const cuffMat = isGirl ? dressTrimMat : jacketTrimMat;
+        const makeArm = (ax, side) => {
           const p = new THREE.Group();
-          p.position.set(ax, 1.32, 0);
-          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.48, 10), armMat);
-          sleeve.position.y = -0.22;
+          p.position.set(ax, isGirl ? 1.315 : 1.300, 0);
+
+          const shoulder = new THREE.Mesh(new THREE.SphereGeometry(isGirl ? 0.072 : 0.082, 16, 12), armMat);
+          shoulder.scale.set(0.94, 1.0, 0.94);
+          p.add(shoulder);
+
+          const sleevePts = [
+            [isGirl ? 0.068 : 0.079, 0.01],
+            [isGirl ? 0.064 : 0.074, -0.18],
+            [isGirl ? 0.054 : 0.064, -0.39],
+            [isGirl ? 0.050 : 0.060, -0.43],
+            [0.01, -0.43]
+          ].map(([r, y]) => new THREE.Vector2(r, y));
+          const sleeve = new THREE.Mesh(new THREE.LatheGeometry(sleevePts, 20), armMat);
           sleeve.castShadow = true;
           p.add(sleeve);
-          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), skinMat);
-          hand.position.y = -0.49;
+
+          const cuff = new THREE.Mesh(
+            new THREE.CylinderGeometry(isGirl ? 0.056 : 0.065, isGirl ? 0.052 : 0.061, 0.054, 18),
+            cuffMat
+          );
+          cuff.position.y = -0.405;
+          p.add(cuff);
+
+          if (isGirl) {
+            const cTrim = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.007, 6, 20), goldMat);
+            cTrim.rotation.x = Math.PI / 2;
+            cTrim.position.y = -0.425;
+            p.add(cTrim);
+          } else {
+            const sCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.018, 16), shirtMat);
+            sCuff.position.y = -0.435;
+            p.add(sCuff);
+          }
+
+          const hs = isGirl ? 0.052 : 0.057;
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(hs, 16, 12), skinMat);
+          hand.position.set(0, -0.482, 0.005);
+          hand.scale.set(0.88, 1.06, 0.82);
           p.add(hand);
+
+          const thumb = new THREE.Mesh(new THREE.SphereGeometry(hs * 0.42, 10, 8), skinMat);
+          thumb.position.set(-side * hs * 0.56, -0.468, hs * 0.46);
+          thumb.scale.set(0.8, 1.25, 0.85);
+          p.add(thumb);
+
           bodyGroup.add(p);
           return p;
         };
-        const leftArm = makeArm(isGirl ? -0.29 : -0.33);
-        const rightArm = makeArm(isGirl ?  0.29 :  0.33);
+        const leftArm = makeArm(isGirl ? -0.236 : -0.268, -1);
+        const rightArm = makeArm(isGirl ? 0.236 : 0.268, 1);
 
+        // Sculpted oval head with ellipsoid-flush expressive features
         const headGroup = new THREE.Group();
         headGroup.position.set(0, 1.69, 0);
         bodyGroup.add(headGroup);
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), skinMat);
+        const hx = isGirl ? 0.208 : 0.214;
+        const hy = isGirl ? 0.228 : 0.232;
+        const hz = isGirl ? 0.204 : 0.208;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(1.0, 32, 24), skinMat);
+        head.scale.set(hx, hy, hz);
         head.castShadow = true;
         headGroup.add(head);
 
-        const eyeGeo = new THREE.SphereGeometry(0.028, 8, 8);
-        const eyeL = new THREE.Mesh(eyeGeo, darkMat);
-        eyeL.position.set(-0.08, 0.01, 0.215);
-        const eyeR = new THREE.Mesh(eyeGeo, darkMat);
-        eyeR.position.set( 0.08, 0.01, 0.215);
-        headGroup.add(eyeL, eyeR);
+        const zAxis = new THREE.Vector3(0, 0, 1);
+        const onFace = (x, y, push = 0) => {
+          const t = 1 - (x / hx) * (x / hx) - (y / hy) * (y / hy);
+          const z = hz * Math.sqrt(Math.max(0.01, t));
+          const normal = new THREE.Vector3(x / (hx * hx), y / (hy * hy), z / (hz * hz)).normalize();
+          const pos = new THREE.Vector3(x, y, z).addScaledVector(normal, push);
+          const quat = new THREE.Quaternion().setFromUnitVectors(zAxis, normal);
+          return { pos, quat };
+        };
+
+        const browMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0x3b2428 : 0x281e22, roughness: 0.72 });
+        const lashMat = new THREE.MeshStandardMaterial({ color: 0x1b1215, roughness: 0.45 });
+        const mouthMat = new THREE.MeshStandardMaterial({ color: isGirl ? 0xa8585c : 0x94584f, roughness: 0.55 });
+
+        [-1, 1].forEach((sx) => {
+          const ex = sx * (isGirl ? 0.068 : 0.072);
+          const ey = isGirl ? 0.012 : 0.014;
+          const eF = onFace(ex, ey, -0.002);
+          const eyeGrp = new THREE.Group();
+          eyeGrp.position.copy(eF.pos);
+          eyeGrp.quaternion.copy(eF.quat);
+
+          const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(isGirl ? 0.030 : 0.027, 16, 12), eyeMat);
+          eyeBall.scale.set(0.92, 1.14, 0.42);
+          eyeGrp.add(eyeBall);
+
+          const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), glintMat);
+          glint1.position.set(0.008, 0.011, 0.0125);
+          glint1.scale.set(1.0, 1.0, 0.4);
+          eyeGrp.add(glint1);
+
+          const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 8, 8), glintMat);
+          glint2.position.set(-0.007, -0.010, 0.012);
+          glint2.scale.set(1.0, 1.0, 0.4);
+          eyeGrp.add(glint2);
+          headGroup.add(eyeGrp);
+
+          if (isGirl) {
+            const lashPts = [
+              onFace(ex - sx * 0.021, ey + 0.020, 0.004).pos,
+              onFace(ex, ey + 0.029, 0.006).pos,
+              onFace(ex + sx * 0.027, ey + 0.023, 0.004).pos
+            ];
+            const lash = new THREE.Mesh(
+              new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lashPts), 10, 0.0046, 6, false),
+              lashMat
+            );
+            headGroup.add(lash);
+          }
+
+          const browPts = [
+            onFace(sx * 0.036, isGirl ? 0.068 : 0.066, 0.004).pos,
+            onFace(sx * 0.068, isGirl ? 0.077 : 0.072, 0.004).pos,
+            onFace(sx * 0.100, isGirl ? 0.064 : 0.065, 0.004).pos
+          ];
+          const brow = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(browPts), 10, isGirl ? 0.0052 : 0.0068, 6, false),
+            browMat
+          );
+          headGroup.add(brow);
+        });
+
+        const nF = onFace(0, -0.022, 0.006);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 12, 10), noseMat);
+        nose.position.copy(nF.pos);
+        nose.quaternion.copy(nF.quat);
+        nose.scale.set(0.86, 0.72, 0.80);
+        headGroup.add(nose);
+
+        const sw = isGirl ? 0.032 : 0.034;
+        const sy0 = isGirl ? -0.086 : -0.088;
+        const sArc = isGirl ? 0.011 : 0.010;
+        const smilePts = [];
+        for (let i = -2; i <= 2; i++) {
+          const u = i / 2;
+          smilePts.push(onFace(u * sw, sy0 + sArc * u * u, 0.004).pos);
+        }
+        const smile = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(smilePts), 12, 0.0054, 6, false),
+          mouthMat
+        );
+        headGroup.add(smile);
 
         if (isGirl) {
-          const scarfMat = new THREE.MeshStandardMaterial({ color: 0x3b2734, roughness: 0.72 });
-          const wrap = new THREE.Mesh(new THREE.SphereGeometry(0.272, 18, 16), scarfMat);
-          wrap.position.set(0, 0.03, -0.045);
-          headGroup.add(wrap);
-          const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 0.34, 16), scarfMat);
-          drape.position.set(0, -0.23, -0.02);
-          bodyGroup.add(drape);
-          const cheekMat = new THREE.MeshBasicMaterial({ color: 0xe98fa2, transparent: true, opacity: 0.45 });
-          const cL = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10), cheekMat);
-          cL.position.set(-0.12, -0.05, 0.215);
-          const cR = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10), cheekMat);
-          cR.position.set( 0.12, -0.05, 0.215);
-          headGroup.add(cL, cR);
+          // Soft curved radial blush decals (zero hard edge or sphere clipping)
+          const blushMat = new THREE.MeshBasicMaterial({
+            map: buildCharacter._blushTex, transparent: true, depthWrite: false, side: THREE.DoubleSide
+          });
+          [-1, 1].forEach((sx) => {
+            const bGeo = new THREE.PlaneGeometry(0.095, 0.062, 6, 4);
+            const bPos = bGeo.attributes.position;
+            for (let i = 0; i < bPos.count; i++) {
+              const bx = bPos.getX(i), by = bPos.getY(i);
+              bPos.setZ(i, -(bx * bx + by * by) / (2 * 0.21));
+            }
+            bGeo.computeVertexNormals();
+            const bF = onFace(sx * 0.110, -0.042, 0.004);
+            const cheek = new THREE.Mesh(bGeo, blushMat);
+            cheek.position.copy(bF.pos);
+            cheek.quaternion.copy(bF.quat);
+            headGroup.add(cheek);
+          });
+
+          // Smooth rounded Hijab hood with open front cone facing +Z
+          const hood = new THREE.Mesh(
+            new THREE.SphereGeometry(0.242, 32, 24, 0, Math.PI * 2, 0.84, Math.PI - 0.84),
+            scarfMat
+          );
+          hood.position.set(0, 0.008, -0.020);
+          hood.rotation.x = Math.PI / 2;
+          hood.scale.set(1.00, 1.04, 1.07);
+          hood.castShadow = true;
+          headGroup.add(hood);
+
+          const bun = new THREE.Mesh(new THREE.SphereGeometry(0.140, 18, 14), scarfMat);
+          bun.position.set(0, -0.005, -0.172);
+          bun.scale.set(0.94, 0.88, 0.78);
+          headGroup.add(bun);
+
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.186, 0.030, 12, 36), scarfMat);
+          rim.position.set(0, 0.008, 0.122);
+          rim.scale.set(0.96, 1.08, 0.88);
+          headGroup.add(rim);
+
+          const underCap = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.020, 10, 26, Math.PI * 0.92), underCapMat);
+          underCap.position.set(0, 0.024, 0.135);
+          underCap.rotation.z = 0.126;
+          underCap.scale.set(0.98, 1.08, 0.70);
+          headGroup.add(underCap);
+
+          const neckWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.150, 0.168, 0.135, 24), scarfMat);
+          neckWrap.position.set(0, -0.188, -0.008);
+          neckWrap.scale.set(1.02, 1.0, 0.94);
+          headGroup.add(neckWrap);
         } else {
-          const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.256, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), darkMat);
-          hairTop.position.set(0, 0.04, -0.025);
-          headGroup.add(hairTop);
+          // Sculpted ears
+          [-1, 1].forEach((sx) => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), skinMat);
+            ear.position.set(sx * 0.212, -0.01, -0.020);
+            ear.rotation.y = -sx * 0.24;
+            ear.scale.set(0.48, 0.94, 0.72);
+            headGroup.add(ear);
+          });
+
+          // Full thick sculpted hair volume covering crown, back, nape & sides
+          const hairBase = new THREE.Mesh(new THREE.SphereGeometry(0.228, 30, 22), hairMat);
+          hairBase.position.set(0, 0.040, -0.052);
+          hairBase.scale.set(1.00, 1.00, 1.04);
+          hairBase.castShadow = true;
+          headGroup.add(hairBase);
+
+          const nape = new THREE.Mesh(new THREE.CylinderGeometry(0.190, 0.148, 0.155, 24), hairMat);
+          nape.position.set(0, -0.052, -0.098);
+          nape.scale.set(1.04, 1.0, 0.80);
+          headGroup.add(nape);
+
+          // Layered swept modern front locks (soft rounded hairline, zero helmet flatness)
+          const lockGeo = new THREE.SphereGeometry(1.0, 16, 12);
+          const locks = [
+            [[-0.118, 0.138, 0.095], [0.090, 0.058, 0.085], [0.28, -0.25, -0.34]],
+            [[-0.058, 0.168, 0.118], [0.094, 0.060, 0.090], [0.32, -0.10, -0.22]],
+            [[ 0.015, 0.180, 0.126], [0.102, 0.062, 0.094], [0.30,  0.08, -0.14]],
+            [[ 0.086, 0.166, 0.114], [0.092, 0.058, 0.088], [0.26,  0.22, -0.28]],
+            [[ 0.138, 0.135, 0.078], [0.076, 0.056, 0.078], [0.20,  0.30, -0.38]],
+            [[-0.158, 0.098, 0.046], [0.062, 0.072, 0.088], [0.10, -0.32,  0.14]],
+            [[ 0.160, 0.095, 0.040], [0.062, 0.070, 0.086], [0.10,  0.32, -0.14]]
+          ];
+          locks.forEach(([lp, ls, lr]) => {
+            const lk = new THREE.Mesh(lockGeo, hairMat);
+            lk.position.set(lp[0], lp[1], lp[2]);
+            lk.scale.set(ls[0], ls[1], ls[2]);
+            lk.rotation.set(lr[0], lr[1], lr[2]);
+            headGroup.add(lk);
+          });
+
+          // Blended temples & crisp sideburns
+          [-1, 1].forEach((sx) => {
+            const temple = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), hairMat);
+            temple.position.set(sx * 0.180, 0.025, -0.025);
+            temple.scale.set(0.55, 1.35, 1.25);
+            headGroup.add(temple);
+
+            const burn = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.095, 0.046), hairMat);
+            burn.position.set(sx * 0.194, 0.020, 0.030);
+            burn.rotation.y = -sx * 0.2;
+            headGroup.add(burn);
+          });
         }
 
         let ringBox = null;
